@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from ruptures import Binseg
-from ruptures.costs import CostLinear, CostNormal, cost_factory
+from ruptures.costs import CostLinear, CostNormal, CostPoisson, cost_factory
 from ruptures.costs.costml import CostMl
 from ruptures.datasets import pw_constant
 from ruptures.exceptions import NotEnoughPoints
@@ -237,3 +237,49 @@ def test_costl2_small_data():
         "got {computed_break_dict}.",
     )
     assert expected_break_dict == computed_break_dict, err_msg
+
+
+# Test CostPoisson
+def test_costpoisson():
+    """Test CostPoisson with different inputs."""
+    # Test 1D input
+    signal_1D = np.array([1, 2, 3, 4, 5])
+    c = CostPoisson().fit(signal_1D)
+    c.error(0, 5)
+    c.error(1, 4)
+    with pytest.raises(NotEnoughPoints):
+        c.error(1, 1)
+    
+    # Test 2D input
+    signal_2D = np.array([[1, 2], [3, 4], [5, 6], [7, 8], [9, 10]])
+    c = CostPoisson().fit(signal_2D)
+    c.error(0, 5)
+    c.error(1, 4)
+    with pytest.raises(NotEnoughPoints):
+        c.error(1, 1)
+    
+    # Test 1D negative values (should raise ValueError with clear error message)
+    signal_negative_1D = np.array([1, -2, 3, 4, 5])
+    with pytest.raises(ValueError, match="Signal must contain non-negative values for Poisson cost function"):
+        CostPoisson().fit(signal_negative_1D)
+    
+    # Test 2D negative values (should raise ValueError with clear error message)
+    signal_negative_2D = np.array([[1, 2], [3, -4], [5, 6]])
+    with pytest.raises(ValueError, match="Signal must contain non-negative values for Poisson cost function"):
+        CostPoisson().fit(signal_negative_2D)
+    
+    # Test cost_factory("poisson") can create CostPoisson
+    cost = cost_factory("poisson")
+    assert isinstance(cost, CostPoisson)
+    
+    # Test NotEnoughPoints behavior with increased min_size
+    c = CostPoisson()
+    c.min_size = 3  # Increase min_size to 3
+    c.fit(signal_1D)
+    with pytest.raises(NotEnoughPoints):
+        c.error(0, 2)  # Segment length 2 < min_size 3
+    
+    # Test with zero values
+    signal_zero = np.array([0, 0, 0, 0, 0])
+    c = CostPoisson().fit(signal_zero)
+    c.error(0, 5)
