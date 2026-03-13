@@ -3,10 +3,10 @@ from itertools import product
 import pytest
 import numpy as np
 
-from ruptures.datasets import pw_constant, pw_linear, pw_normal, pw_wavy
+from ruptures.datasets import pw_constant, pw_linear, pw_normal, pw_wavy, pw_poisson
 
 
-@pytest.mark.parametrize("func", [pw_constant, pw_linear, pw_normal, pw_wavy])
+@pytest.mark.parametrize("func", [pw_constant, pw_linear, pw_normal, pw_wavy, pw_poisson])
 def test_empty_arg(func):
     func()
 
@@ -76,6 +76,12 @@ def test_seed(n_samples=200, n_features=3, n_bkps=5, noise_std=1, seed=12345):
     )
     assert np.allclose(signal1, signal2)
     assert bkps1 == bkps2
+    
+    # pw_poisson
+    signal1, bkps1 = pw_poisson(n_samples=n_samples, n_bkps=n_bkps, seed=seed)
+    signal2, bkps2 = pw_poisson(n_samples=n_samples, n_bkps=n_bkps, seed=seed)
+    assert np.array_equal(signal1, signal2)
+    assert bkps1 == bkps2
 
 
 @pytest.mark.parametrize(
@@ -110,3 +116,17 @@ def test_normal(func, n_samples, n_bkps):
     assert signal.shape == (n_samples, 2)
     assert len(bkps) == n_bkps + 1
     assert bkps[-1] == n_samples
+
+
+@pytest.mark.parametrize(
+    "func, n_samples, n_bkps", product([pw_poisson], range(20, 1000, 200), [2, 5, 3])
+)
+def test_poisson(func, n_samples, n_bkps):
+    signal, bkps = func(n_samples=n_samples, n_bkps=n_bkps)
+    # Check signal shape (either (n_samples,) or (n_samples, 1))
+    assert signal.shape in [(n_samples,), (n_samples, 1)]
+    assert len(bkps) == n_bkps + 1
+    assert bkps[-1] == n_samples
+    # Check that all values are non-negative integers
+    assert np.all(signal >= 0)
+    assert np.issubdtype(signal.dtype, np.integer)
